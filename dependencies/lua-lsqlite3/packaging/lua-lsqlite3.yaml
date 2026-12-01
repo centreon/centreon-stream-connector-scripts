@@ -9,18 +9,20 @@ priority: "optional"
 maintainer: "Centreon <contact@centreon.com>"
 description: |
   Lua SQLite3 library
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "MIT"
 
 contents:
-  - src: "../../../lsqlite3_v@VERSION@/lsqlite3.so"
-    dst: "/usr/lib64/lua/@luaver@/lsqlite3.so"
+  - src: "../../../lsqlite3_v${VERSION}/lsqlite3.so"
+    dst: "/usr/lib64/lua/${LUA_VERSION}/lsqlite3.so"
+    expand: true
     packager: rpm
 
-  - src: "../../../lsqlite3_v@VERSION@/lsqlite3.so"
-    dst: "/usr/lib/x86_64-linux-gnu/lua/@luaver@/lsqlite3.so"
+  - src: "../../../lsqlite3_v${VERSION}/lsqlite3.so"
+    dst: "/usr/lib/x86_64-linux-gnu/lua/${LUA_VERSION}/lsqlite3.so"
+    expand: true
     packager: deb
 
 overrides:
@@ -30,7 +32,7 @@ overrides:
       - sqlite-libs
   deb:
     depends:
-      - "lua@luaver@"
+      - "lua${LUA_VERSION}"
       - libsqlite3-0
 
 rpm:

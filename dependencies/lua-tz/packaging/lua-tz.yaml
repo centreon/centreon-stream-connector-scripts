@@ -9,18 +9,20 @@ priority: "optional"
 maintainer: "Centreon <contact@centreon.com>"
 description: |
   lua tz library
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"
 
 contents:
   - src: "../lua-tz"
-    dst: "/usr/share/lua/@luaver@/luatz"
+    dst: "/usr/share/lua/${LUA_VERSION}/luatz"
+    expand: true
     packager: rpm
 
   - src: "../lua-tz"
-    dst: "/usr/share/lua/@luaver@/luatz"
+    dst: "/usr/share/lua/${LUA_VERSION}/luatz"
+    expand: true
     packager: deb
 
 overrides:
@@ -30,7 +32,7 @@ overrides:
       - tzdata
   deb:
     depends:
-      - "lua@luaver@"
+      - "lua${LUA_VERSION}"
       - tzdata
 
 rpm:

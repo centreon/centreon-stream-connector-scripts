@@ -9,18 +9,20 @@ priority: "optional"
 maintainer: "Centreon <contact@centreon.com>"
 description: |
   lua base64 encoder/decoder
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"
 
 contents:
   - src: "../lbase64/base64.lua"
-    dst: "/usr/share/lua/@luaver@/base64.lua"
+    dst: "/usr/share/lua/${LUA_VERSION}/base64.lua"
+    expand: true
     packager: rpm
 
   - src: "../lbase64/base64.lua"
-    dst: "/usr/share/lua/@luaver@/base64.lua"
+    dst: "/usr/share/lua/${LUA_VERSION}/base64.lua"
+    expand: true
     packager: deb
 
 overrides:
@@ -29,7 +31,7 @@ overrides:
       - lua
   deb:
     depends:
-      - "lua@luaver@"
+      - "lua${LUA_VERSION}"
 
 rpm:
   summary: lua base64

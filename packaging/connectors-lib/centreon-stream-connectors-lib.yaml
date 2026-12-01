@@ -10,18 +10,20 @@ maintainer: "Centreon <contact@centreon.com>"
 description: |
   Centreon stream connectors library
   Lua modules providing the common methods used by the Centreon stream connectors.
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://www.centreon.com"
 license: "Apache-2.0"
 
 contents:
   - src: "../../modules/centreon-stream-connectors-lib"
-    dst: "/usr/share/lua/@luaver@/centreon-stream-connectors-lib"
+    dst: "/usr/share/lua/${LUA_VERSION}/centreon-stream-connectors-lib"
+    expand: true
     packager: rpm
 
   - src: "../../modules/centreon-stream-connectors-lib"
-    dst: "/usr/share/lua/@luaver@/centreon-stream-connectors-lib"
+    dst: "/usr/share/lua/${LUA_VERSION}/centreon-stream-connectors-lib"
+    expand: true
     packager: deb
 
 overrides:
@@ -35,7 +37,7 @@ overrides:
   deb:
     depends:
       - "centreon-broker-core (>= 24.04.0)"
-      - "lua@luaver@"
+      - "lua${LUA_VERSION}"
       - "lua-curl (>= 0.3.13-10)"
       - "lua-lsqlite3 (>= 0.9.7)"
       - "lua-socket (>= 3.0~)"

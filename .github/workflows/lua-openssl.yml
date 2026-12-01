@@ -126,22 +126,26 @@ jobs:
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
         shell: bash
 
+      - name: Get the Lua version
+        run: |
+          LUA_VERSION=$(lua -e "print(string.sub(_VERSION, 5))")
+          echo "LUA_VERSION=${LUA_VERSION}" >> "$GITHUB_ENV"
+        shell: bash
+
       - name: Package
-        uses: ./.github/actions/package-nfpm
+        uses: centreon/github-actions/packaging/nfpm@packaging/v1
         with:
           nfpm_file_pattern: "dependencies/lua-openssl/packaging/*.yaml"
           distrib: ${{ matrix.distrib }}
-          package_extension: ${{ matrix.package_extension }}
           arch: amd64
           version: ${{ steps.package-version.outputs.version }}
           release: ${{ steps.package-version.outputs.release }}
-          deb_release_from_input: "true"
           commit_hash: ${{ github.sha }}
           cache_key: ${{ github.sha }}-${{ github.run_id }}-${{ matrix.package_extension }}-lua-openssl-${{ matrix.distrib }}
           rpm_gpg_key: ${{ secrets.RPM_GPG_SIGNING_KEY }}
           rpm_gpg_signing_key_id: ${{ secrets.RPM_GPG_SIGNING_KEY_ID }}
           rpm_gpg_signing_passphrase: ${{ secrets.RPM_GPG_SIGNING_PASSPHRASE }}
-          stability: ${{ needs.get-environment.outputs.stability }}
+          upload_artifacts: ${{ contains(github.event.pull_request.labels.*.name, 'upload-artifacts') }}
           artifact_name: "package-lua-openssl-${{ matrix.distrib }}"
 
   test-packages:

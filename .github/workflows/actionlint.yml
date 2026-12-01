@@ -42,6 +42,7 @@ jobs:
           allowlist: |
             centreon/security-tools
             centreon/github-actions/pulp/
+            centreon/github-actions/packaging/
 
   yaml-lint:
     runs-on: ubuntu-24.04
