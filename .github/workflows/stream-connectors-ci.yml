@@ -36,7 +36,7 @@ jobs:
 
   detect-changes:
     needs: [dependency-scan]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       # a manual run builds, tests and delivers what has been asked through its inputs; a release tag builds nothing
       lib: ${{ github.ref_type == 'tag' && 'false' || (github.event_name == 'workflow_dispatch' && (inputs.build_lib && 'true' || 'false') || steps.filter.outputs.lib) }}
@@ -202,7 +202,7 @@ jobs:
   ci-status:
     needs: [dependency-scan, detect-changes, stream-connectors-lib, stream-connectors, stream-connectors-lib-delivery, stream-connectors-delivery]
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check jobs result
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

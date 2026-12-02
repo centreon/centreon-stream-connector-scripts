@@ -13,7 +13,7 @@ on:
 
 jobs:
   get-environment:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       stability: ${{ steps.get_environment.outputs.stability }}
       release_type: ${{ steps.get_environment.outputs.release_type }}
