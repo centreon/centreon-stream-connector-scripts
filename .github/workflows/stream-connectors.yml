@@ -112,13 +112,13 @@ jobs:
             done
           fi
           unique_folders=($(printf "%s\n" "${folders[@]}" | sort -u | tr '\n' ' '))
-          echo "delivered_connectors=$(jq --compact-output --null-input '$ARGS.positional' --args -- ${unique_folders[@]})" >> $GITHUB_OUTPUT
+          echo "delivered_connectors=$(jq --compact-output --null-input '$ARGS.positional' --args -- "${unique_folders[@]}")" >> $GITHUB_OUTPUT
 
           if [ "$BUILD_ALL_CONNECTORS" = "true" ]; then
             echo "CI changed, building and testing all connectors"
             unique_folders=($(printf "%s\n" "${all_folders[@]}" | sort -u | tr '\n' ' '))
           fi
-          echo "connectors=$(jq --compact-output --null-input '$ARGS.positional' --args -- ${unique_folders[@]})" >> $GITHUB_OUTPUT
+          echo "connectors=$(jq --compact-output --null-input '$ARGS.positional' --args -- "${unique_folders[@]}")" >> $GITHUB_OUTPUT
 
           # the connectors that are not built in this run are tested with their published packages
           published_packages=()
