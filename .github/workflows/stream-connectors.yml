@@ -28,7 +28,7 @@ jobs:
     uses: ./.github/workflows/get-environment.yml
 
   detect-changes:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       # connectors to build and test
       connectors: ${{ steps.list-connectors.outputs.connectors }}
@@ -136,7 +136,7 @@ jobs:
   package:
     if: ${{ needs.detect-changes.outputs.connectors != '[]' }}
     needs: [get-environment, detect-changes]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       max-parallel: 25
       matrix:
@@ -229,7 +229,7 @@ jobs:
           - distrib: trixie
             package_extension: deb
             image: debian:trixie
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ${{ matrix.image }}
     name: Test ${{ matrix.distrib }} ${{ matrix.connector_path }}
@@ -277,7 +277,7 @@ jobs:
           - distrib: trixie
             package_extension: deb
             image: debian:trixie
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ${{ matrix.image }}
     name: Test published ${{ matrix.distrib }}

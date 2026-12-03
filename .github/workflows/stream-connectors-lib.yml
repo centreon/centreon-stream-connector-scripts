@@ -34,7 +34,7 @@ jobs:
             image: packaging-stream-connectors-nfpm-trixie
             distrib: trixie
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     container:
       image: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}/${{ matrix.image }}:latest
@@ -104,7 +104,7 @@ jobs:
           - package_extension: deb
             image: debian:trixie
             distrib: trixie
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ${{ matrix.image }}
     name: test packages on ${{ matrix.package_extension }} ${{ matrix.distrib }}
