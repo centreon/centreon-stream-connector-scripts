@@ -8,6 +8,7 @@
 local sc_broker = {}
 
 local sc_logger = require("centreon-stream-connectors-lib.sc_logger")
+local sc_database = require("centreon-stream-connectors-lib.sc_database")
 
 local ScBroker = {}
 
@@ -23,8 +24,34 @@ function sc_broker.new(sc_logger, params, sc_common, sc_trigger)
   self.sc_common = common
   self.sc_trigger = sc_trigger
 
-  setmetatable(self, { __index = ScBroker })
+  if (self.params.enable_broker_cache_db_fallback == 1) then
+    local db_params = {
+      db_user = self.params["sc_broker.db_fallback.db_user"],
+      db_password = self.params["sc_broker.db_fallback.db_password"],
+      db_port = self.params["sc_broker.db_fallback.db_port"],
+      db_name = self.params["sc_broker.db_fallback.db_name"],
+      db_address = self.params["sc_broker.db_fallback.db_address"],
+    }
 
+    self.sc_database = sc_database.new("mysql", self.sc_common, self.sc_logger, self.sc_trigger, self.sc_params, db_params)
+
+    if not self.sc_database.is_configuration_valid then
+      self.sc_logger:error("[sc_broker.new]: Your database access parameters configuration is invalid and you have enabled the enable_broker_cache_db_fallback."
+        .. " This option is going to be automatically disabled until you fix your stream connector configuration. You will have to restart your broker once done.")
+      -- we disable broker cache db fallback if db config is invalid to avoid spamming the log file each time we try to check in the db
+      self.params.enable_broker_cache_db_fallback = 0
+    else
+      local db_connection = self.sc_database:open_connection()
+      
+      if not db_connection then
+        self.sc_logger:error("[sc_broker.new]: Couldn't open database connection that is needed since you have enabled the enable_broker_cache_db_fallback parameter. A new attempt is going to be done each time the stream connector needs it.")
+      else
+        self.sc_logger:debug("[sc_broker.new]: Connection to database has been done")
+      end
+    end
+  end
+
+  setmetatable(self, { __index = ScBroker })
   return self
 end
 

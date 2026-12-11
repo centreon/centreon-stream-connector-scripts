@@ -84,6 +84,14 @@ function sc_params.new(common, logger)
     -- enable or disable dedup
     enable_host_status_dedup = 1,
     enable_service_status_dedup = 1,
+
+    -- broker cache parameters
+    enable_broker_cache_db_fallback = 0,
+    ["sc_broker.db_fallback.db_address"] = "",
+    ["sc_broker.db_fallback.db_port"] = 3306,
+    ["sc_broker.db_fallback.db_name"] = "centreon_storage",
+    ["sc_broker.db_fallback.db_user"] = "centreon",
+    ["sc_broker.db_fallback.db_password"] = "",
     
     -- communication parameters
     max_buffer_size = 1,
