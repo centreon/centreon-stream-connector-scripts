@@ -8,19 +8,50 @@
 local sc_broker = {}
 
 local sc_logger = require("centreon-stream-connectors-lib.sc_logger")
+local sc_database = require("centreon-stream-connectors-lib.sc_database")
 
 local ScBroker = {}
 
-function sc_broker.new(logger)
+function sc_broker.new(sc_logger, params, sc_common, sc_trigger)
   local self = {}
 
-  self.logger = logger
-  if not self.logger then 
-    self.logger = sc_logger.new()
+  self.sc_logger = sc_logger
+  if not self.sc_logger then 
+    self.sc_logger = sc_logger.new()
+  end
+
+  self.params = params
+  self.sc_common = common
+  self.sc_trigger = sc_trigger
+
+  if (self.params.enable_broker_cache_db_fallback == 1) then
+    local db_params = {
+      db_user = self.params["sc_broker.db_fallback.db_user"],
+      db_password = self.params["sc_broker.db_fallback.db_password"],
+      db_port = self.params["sc_broker.db_fallback.db_port"],
+      db_name = self.params["sc_broker.db_fallback.db_name"],
+      db_address = self.params["sc_broker.db_fallback.db_address"],
+    }
+
+    self.sc_database = sc_database.new("mysql", self.sc_common, self.sc_logger, self.sc_trigger, self.sc_params, db_params)
+
+    if not self.sc_database.is_configuration_valid then
+      self.sc_logger:error("[sc_broker.new]: Your database access parameters configuration is invalid and you have enabled the enable_broker_cache_db_fallback."
+        .. " This option is going to be automatically disabled until you fix your stream connector configuration. You will have to restart your broker once done.")
+      -- we disable broker cache db fallback if db config is invalid to avoid spamming the log file each time we try to check in the db
+      self.params.enable_broker_cache_db_fallback = 0
+    else
+      local db_connection = self.sc_database:open_connection()
+      
+      if not db_connection then
+        self.sc_logger:error("[sc_broker.new]: Couldn't open database connection that is needed since you have enabled the enable_broker_cache_db_fallback parameter. A new attempt is going to be done each time the stream connector needs it.")
+      else
+        self.sc_logger:debug("[sc_broker.new]: Connection to database has been done")
+      end
+    end
   end
 
   setmetatable(self, { __index = ScBroker })
-
   return self
 end
 
@@ -32,7 +63,7 @@ end
 function ScBroker:get_host_all_infos(host_id)
   -- return because host_id isn't valid
   if host_id == nil or host_id == "" then
-    self.logger:warning("[sc_broker:get_host_all_infos]: host id is nil")
+    self.sc_logger:warning("[sc_broker:get_host_all_infos]: host id is nil")
     return false
   end
   
@@ -40,9 +71,105 @@ function ScBroker:get_host_all_infos(host_id)
   local host_info = broker_cache:get_host(host_id)
 
   -- return false only if no host information were found in broker cache
-  if not host_info then
-    self.logger:warning("[sc_broker:get_host_all_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
+  if not host_info and self.params.enable_broker_cache_db_fallback ~= 1 then
+    self.sc_logger:warning("[sc_broker:get_host_all_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
     return false
+  elseif not host_info and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_host_all_infos]: No host informatin found for host_id: " .. tostring(host_id) .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_host_id = self.sc_database:escape(tonumber(host_id))
+
+    if not escaped_host_id then
+      self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't escape host_id: " .. tostring(host_id) .. ". Can't search host information in the database")
+      return false
+    end
+
+    -- need to make sure that we have the exact same index names than what is returned by broker cache
+    local query = [[
+      SELECT acknowledged,
+        acknowledgement_type,
+        action_url,
+        active_checks,
+        address,
+        alias,
+        check_attempt,
+        check_command,
+        check_freshness,
+        check_interval,
+        check_period,
+        check_type,
+        checked,
+        default_active_checks,
+        default_event_handler_enabled,
+        default_flap_detection,
+        default_notify,
+        default_passive_checks,
+        display_name,
+        enabled,
+        event_handler,
+        event_handler_enabled,
+        execution_time,
+        first_notification_delay,
+        flap_detection,
+        flap_detection_on_down,
+        flap_detection_on_unreachable,
+        flap_detection_on_up,
+        flapping,
+        freshness_threshold,
+        high_flap_threshold,
+        host_id,
+        icon_image,
+        icon_image_alt,
+        instance_id,
+        last_check AS last_check_value,
+        last_hard_state,
+        last_hard_state_change,
+        last_state_change,
+        last_time_down,
+        last_time_up,
+        last_update,
+        latency,
+        low_flap_threshold,
+        max_check_attempts,
+        name,
+        next_check,
+        no_more_notifications AS no_more_notification,
+        notes,
+        notes_url,
+        notification_interval,
+        notification_number,
+        notification_period,
+        notify,
+        notify_on_down,
+        notify_on_downtime,
+        notify_on_flapping,
+        notify_on_recovery,
+        notify_on_unreachable,
+        obsess_over_host,
+        output,
+        passive_checks,
+        percent_state_change,
+        perfdata,
+        retain_nonstatus_information,
+        retain_status_information,
+        retry_interval,
+        scheduled_downtime_depth,
+        should_be_scheduled,
+        stalk_on_down,
+        stalk_on_unreachable,
+        stalk_on_up,
+        state,
+        state_type,
+        statusmap_image,
+        timezone
+      FROM hosts
+      WHERE host_id = ]] .. escaped_host_id .. " LIMIT 1"
+    
+    local host_info = self.sc_database:execute(query)
+
+    if not host_info then
+      self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't get host " .. escaped_host_id .. " in the database")
+      return false
+    end
   end
 
   return host_info
@@ -56,7 +183,7 @@ end
 function ScBroker:get_service_all_infos(host_id, service_id)
   -- return because host_id or service_id isn't valid
   if host_id == nil or host_id == "" or service_id == nil or service_id == "" then
-    self.logger:warning("[sc_broker:get_service_all_infos]: host id or service id is nil")
+    self.sc_logger:warning("[sc_broker:get_service_all_infos]: host id or service id is nil")
     return false
   end
   
@@ -65,7 +192,7 @@ function ScBroker:get_service_all_infos(host_id, service_id)
 
   -- return false only if no service information were found in broker cache
   if not service_info then
-    self.logger:warning("[sc_broker:get_service_all_infos]: No service information found for host_id:  " .. tostring(host_id) 
+    self.sc_logger:warning("[sc_broker:get_service_all_infos]: No service information found for host_id:  " .. tostring(host_id) 
       .. " and service_id: " .. tostring(service_id) .. ". Restarting centengine should fix this.")
     return false
   end
@@ -81,7 +208,7 @@ end
 function ScBroker:get_host_infos(host_id, info)
   -- return because host_id isn't valid
   if host_id == nil or host_id == "" then
-    self.logger:warning("[sc_broker:get_host_infos]: host id is nil")
+    self.sc_logger:warning("[sc_broker:get_host_infos]: host id is nil")
     return false
   end
   
@@ -100,7 +227,7 @@ function ScBroker:get_host_infos(host_id, info)
 
   -- return host_id only if no host information were found in broker cache
   if not host_info then
-    self.logger:warning("[sc_broker:get_host_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
+    self.sc_logger:warning("[sc_broker:get_host_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
     return host
   end
 
@@ -132,7 +259,7 @@ end
 function ScBroker:get_service_infos(host_id, service_id, info)
   -- return because host_id or service_id isn't valid
   if host_id == nil or host_id == "" or service_id == nil or service_id == "" then
-    self.logger:warning("[sc_broker:get_service_infos]: host id or service id is invalid")
+    self.sc_logger:warning("[sc_broker:get_service_infos]: host id or service id is invalid")
     return false
   end
   
@@ -152,7 +279,7 @@ function ScBroker:get_service_infos(host_id, service_id, info)
 
   -- return host_id and service_id only if no host information were found in broker cache
   if not service_info then
-    self.logger:warning("[sc_broker:get_service_infos]: No service information found for host_id:  " .. tostring(host_id) .. " and service_id: " .. tostring(service_id) 
+    self.sc_logger:warning("[sc_broker:get_service_infos]: No service information found for host_id:  " .. tostring(host_id) .. " and service_id: " .. tostring(service_id) 
       .. ". Restarting centengine should fix this.")  
     return service
   end
@@ -183,7 +310,7 @@ end
 function ScBroker:get_hostgroups(host_id)
   -- return false if host id is invalid
   if host_id == nil or host_id == "" then 
-    self.logger:warning("[sc_broker:get_hostgroup]: host id is nil or empty")
+    self.sc_logger:warning("[sc_broker:get_hostgroup]: host id is nil or empty")
     return false
   end
 
@@ -206,7 +333,7 @@ end
 function ScBroker:get_servicegroups(host_id, service_id)
   -- return false if service id is invalid
   if host_id == nil or host_id == "" or service_id == nil or service_id == "" then 
-    self.logger:warning("[sc_broker:get_servicegroups]: service id is nil or empty")
+    self.sc_logger:warning("[sc_broker:get_servicegroups]: service id is nil or empty")
     return false
   end
 
@@ -229,7 +356,7 @@ end
 function ScBroker:get_severity(host_id, service_id)
   -- return false if host id is invalid
   if host_id == nil or host_id == "" then 
-    self.logger:warning("[sc_broker:get_severity]: host id is nil or empty")
+    self.sc_logger:warning("[sc_broker:get_severity]: host id is nil or empty")
     return false
   end
 
@@ -242,7 +369,7 @@ function ScBroker:get_severity(host_id, service_id)
 
     -- return false if no severity were found
     if not severity then
-      self.logger:warning("[sc_broker:get_severity]: no severity found in broker cache for host: " .. tostring(host_id))
+      self.sc_logger:warning("[sc_broker:get_severity]: no severity found in broker cache for host: " .. tostring(host_id))
       return false
     end
 
@@ -254,7 +381,7 @@ function ScBroker:get_severity(host_id, service_id)
 
   -- return false if no severity were found
   if not severity then
-    self.logger:warning("[sc_broker:get_severity]: no severity found in broker cache for host id: " .. tostring(host_id) .. " and service id: " .. tostring(service_id))
+    self.sc_logger:warning("[sc_broker:get_severity]: no severity found in broker cache for host id: " .. tostring(host_id) .. " and service id: " .. tostring(service_id))
     return false
   end
 
@@ -268,7 +395,7 @@ end
 function ScBroker:get_instance(instance_id)
   -- return false if instance_id is invalid
   if instance_id == nil or instance_id == "" then
-    self.logger:warning("[sc_broker:get_instance]: instance id is nil or empty")
+    self.sc_logger:warning("[sc_broker:get_instance]: instance id is nil or empty")
     return false
   end
 
@@ -277,7 +404,7 @@ function ScBroker:get_instance(instance_id)
 
   -- return false if no instance name is found
   if not name then
-    self.logger:warning("[sc_broker:get_instance]: couldn't get instance name from broker cache for instance id: " .. tostring(instance_id))
+    self.sc_logger:warning("[sc_broker:get_instance]: couldn't get instance name from broker cache for instance id: " .. tostring(instance_id))
     return false
   end
 
@@ -291,7 +418,7 @@ end
 function ScBroker:get_ba_infos(ba_id)
   -- return false if ba_id is invalid
   if ba_id == nil or ba_id == "" then 
-    self.logger:warning("[sc_broker:get_ba_infos]: ba id is nil or empty")
+    self.sc_logger:warning("[sc_broker:get_ba_infos]: ba id is nil or empty")
     return false
   end
 
@@ -300,7 +427,7 @@ function ScBroker:get_ba_infos(ba_id)
 
   -- return false if no informations are found
   if ba_info == nil then
-    self.logger:warning("[sc_broker:get_ba_infos]: couldn't get ba informations in cache for ba_id: " .. tostring(ba_id))
+    self.sc_logger:warning("[sc_broker:get_ba_infos]: couldn't get ba informations in cache for ba_id: " .. tostring(ba_id))
     return false
   end
 
@@ -314,7 +441,7 @@ end
 function ScBroker:get_bvs_infos(ba_id)
   -- return false if ba_id is invalid
   if ba_id == nil or ba_id == "" then 
-    self.logger:warning("[sc_broker:get_bvs]: ba id is nil or empty")
+    self.sc_logger:warning("[sc_broker:get_bvs]: ba id is nil or empty")
     return false
   end
 
@@ -323,7 +450,7 @@ function ScBroker:get_bvs_infos(ba_id)
 
   -- return false if no bv id are found for ba_id
   if bvs_id == nil or bvs_id == "" then
-    self.logger:warning("[sc_broker:get_bvs]: couldn't get bvs for ba id: " .. tostring(ba_id))
+    self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bvs for ba id: " .. tostring(ba_id))
     return false
   end
 
@@ -340,7 +467,7 @@ function ScBroker:get_bvs_infos(ba_id)
       table.insert(bvs,bv_infos)
       found_bv = true
     else 
-      self.logger:warning("[sc_broker:get_bvs]: couldn't get bv information for bv id: " .. tostring(bv_id))
+      self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bv information for bv id: " .. tostring(bv_id))
     end
   end
 

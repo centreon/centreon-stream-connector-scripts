@@ -49,7 +49,6 @@ function EventQueue.new(params)
   -- initiate mandatory objects
   self.sc_logger = sc_logger.new(logfile, log_level)
   self.sc_common = sc_common.new(self.sc_logger)
-  self.sc_broker = sc_broker.new(self.sc_logger)
   self.sc_params = sc_params.new(self.sc_common, self.sc_logger)
 
   -- checking mandatory parameters and setting a fail flag
@@ -81,6 +80,7 @@ function EventQueue.new(params)
   self.sc_params:param_override(params)
   self.sc_params:check_params()
   self.sc_trigger = sc_trigger.new(self.sc_params.params, self.sc_common, self.sc_logger)
+  self.sc_broker = sc_broker.new(self.sc_logger, self.sc_params.params, self.sc_common, self.sc_trigger)
 
   -- need a queue for each type of event because ba status aren't sent on the same endpoint
   self.sc_params.params.send_mixed_events = 0

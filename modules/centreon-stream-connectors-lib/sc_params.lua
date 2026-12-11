@@ -84,6 +84,14 @@ function sc_params.new(common, logger)
     -- enable or disable dedup
     enable_host_status_dedup = 1,
     enable_service_status_dedup = 1,
+
+    -- broker cache parameters
+    enable_broker_cache_db_fallback = 0,
+    ["sc_broker.db_fallback.db_address"] = "",
+    ["sc_broker.db_fallback.db_port"] = 3306,
+    ["sc_broker.db_fallback.db_name"] = "centreon_storage",
+    ["sc_broker.db_fallback.db_user"] = "centreon",
+    ["sc_broker.db_fallback.db_password"] = "",
     
     -- communication parameters
     max_buffer_size = 1,
@@ -140,6 +148,13 @@ function sc_params.new(common, logger)
     load_metric_properties_from_storage = "",
     storage_backend = "broker",
     ["sc_storage.sqlite.db_file"] = "/var/lib/centreon-broker/stream-connector-storage.sdb",
+
+    -- database parameters
+    ["sc_database.mysql.db_name"] = "",
+    ["sc_database.mysql.db_user"] = "",
+    ["sc_database.mysql.db_password"] = "",
+    ["sc_database.mysql.db_port"] = 3306,
+    ["sc_database.mysql.db_address"] = "",
 
     -- metric
     metric_name_regex = "no_forbidden_character_to_replace",

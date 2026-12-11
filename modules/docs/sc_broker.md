@@ -56,17 +56,23 @@ Since this is OOP, it is required to initiate your module
 
 ### Module constructor
 
-Constructor can be initialized with one parameter or it will use a default value.
+Constructor must be initialized with four parameters
 
 - sc_logger. This is an instance of the sc_logger module
+- params. This is the params table of an instance of the sc_params module (`sc_params.params`)
+- sc_common. This is an instance of the sc_common module
+- sc_trigger. This is an instance of the sc_trigger module
 
-If you don't provide this parameter it will create a default sc_logger instance with default parameters ([sc_logger default params](./sc_logger.md#module-initialization))
+If you don't provide the sc_logger parameter it will create a default sc_logger instance with default parameters ([sc_logger default params](./sc_logger.md#module-initialization))
 
 ### constructor: Example
 
 ```lua
 -- load modules
 local sc_logger = require("centreon-stream-connectors-lib.sc_logger")
+local sc_common = require("centreon-stream-connectors-lib.sc_common")
+local sc_param = require("centreon-stream-connectors-lib.sc_params")
+local sc_trigger = require("centreon-stream-connectors-lib.sc_trigger")
 local sc_broker = require("centreon-stream-connectors-lib.sc_broker")
 
 -- initiate "mandatory" informations for the logger module
@@ -77,7 +83,16 @@ local severity = 1
 local test_logger = sc_logger.new(logfile, severity)
 
 -- create a new instance of the sc_common module
-local test_broker = sc_broker.new(test_logger)
+local test_common = sc_common.new(test_logger)
+
+-- create a new instance of the sc_param module
+local test_param = sc_param.new(test_common, test_logger)
+
+-- create a new instance of the sc_trigger module
+local test_trigger = sc_trigger.new(test_param.params, test_common, test_logger)
+
+-- create a new instance of the sc_broker module
+local test_broker = sc_broker.new(test_logger, test_param.params, test_common, test_trigger)
 ```
 
 ## get_host_all_infos method

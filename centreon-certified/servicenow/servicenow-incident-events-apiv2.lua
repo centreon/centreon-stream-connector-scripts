@@ -55,7 +55,6 @@ function EventQueue.new (params)
   -- initiate mandatory objects
   self.sc_logger = sc_logger.new(logfile, log_level)
   self.sc_common = sc_common.new(self.sc_logger)
-  self.sc_broker = sc_broker.new(self.sc_logger)
   self.sc_params = sc_params.new(self.sc_common, self.sc_logger)
 
   self.sc_params.params.instance = params.instance
@@ -84,6 +83,7 @@ function EventQueue.new (params)
   self.sc_params:param_override(params)
   self.sc_params:check_params()
   self.sc_trigger = sc_trigger.new(self.sc_params.params, self.sc_common, self.sc_logger)
+  self.sc_broker = sc_broker.new(self.sc_logger, self.sc_params.params, self.sc_common, self.sc_trigger)
   self.sc_params.params.http_server_url = self.sc_common:if_wrong_type(self.sc_params.params.http_server_url, "string", "service-now.com")
   self.sc_params.params.incident_table = self.sc_common:if_wrong_type(self.sc_params.params.incident_table, "string", "incident")
   self.sc_params.params.source = self.sc_common:if_wrong_type(self.sc_params.params.source, "string", "centreon")
