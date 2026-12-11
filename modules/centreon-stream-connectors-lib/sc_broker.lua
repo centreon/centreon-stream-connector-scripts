@@ -71,9 +71,105 @@ function ScBroker:get_host_all_infos(host_id)
   local host_info = broker_cache:get_host(host_id)
 
   -- return false only if no host information were found in broker cache
-  if not host_info then
+  if not host_info and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_host_all_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
     return false
+  elseif not host_info and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_host_all_infos]: No host informatin found for host_id: " .. tostring(host_id) .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_host_id = self.sc_database:escape(tonumber(host_id))
+
+    if not escaped_host_id then
+      self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't escape host_id: " .. tostring(host_id) .. ". Can't search host information in the database")
+      return false
+    end
+
+    -- need to make sure that we have the exact same index names than what is returned by broker cache
+    local query = [[
+      SELECT acknowledged,
+        acknowledgement_type,
+        action_url,
+        active_checks,
+        address,
+        alias,
+        check_attempt,
+        check_command,
+        check_freshness,
+        check_interval,
+        check_period,
+        check_type,
+        checked,
+        default_active_checks,
+        default_event_handler_enabled,
+        default_flap_detection,
+        default_notify,
+        default_passive_checks,
+        display_name,
+        enabled,
+        event_handler,
+        event_handler_enabled,
+        execution_time,
+        first_notification_delay,
+        flap_detection,
+        flap_detection_on_down,
+        flap_detection_on_unreachable,
+        flap_detection_on_up,
+        flapping,
+        freshness_threshold,
+        high_flap_threshold,
+        host_id,
+        icon_image,
+        icon_image_alt,
+        instance_id,
+        last_check AS last_check_value,
+        last_hard_state,
+        last_hard_state_change,
+        last_state_change,
+        last_time_down,
+        last_time_up,
+        last_update,
+        latency,
+        low_flap_threshold,
+        max_check_attempts,
+        name,
+        next_check,
+        no_more_notifications AS no_more_notification,
+        notes,
+        notes_url,
+        notification_interval,
+        notification_number,
+        notification_period,
+        notify,
+        notify_on_down,
+        notify_on_downtime,
+        notify_on_flapping,
+        notify_on_recovery,
+        notify_on_unreachable,
+        obsess_over_host,
+        output,
+        passive_checks,
+        percent_state_change,
+        perfdata,
+        retain_nonstatus_information,
+        retain_status_information,
+        retry_interval,
+        scheduled_downtime_depth,
+        should_be_scheduled,
+        stalk_on_down,
+        stalk_on_unreachable,
+        stalk_on_up,
+        state,
+        state_type,
+        statusmap_image,
+        timezone
+      FROM hosts
+      WHERE host_id = ]] .. escaped_host_id .. " LIMIT 1"
+    
+    local host_info = self.sc_database:execute(query)
+
+    if not host_info then
+      self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't get host " .. escaped_host_id .. " in the database")
+      return false
+    end
   end
 
   return host_info
