@@ -28,7 +28,6 @@
 
 local sc_common = require("centreon-stream-connectors-lib.sc_common")
 local sc_logger = require("centreon-stream-connectors-lib.sc_logger")
-local sc_broker = require("centreon-stream-connectors-lib.sc_broker")
 local sc_params = require("centreon-stream-connectors-lib.sc_params")
 local sc_trigger = require("centreon-stream-connectors-lib.sc_trigger")
 local sc_database = require("centreon-stream-connectors-lib.sc_database")
@@ -54,7 +53,6 @@ function EventQueue.new(params)
   -- initiate mandatory objects
   self.sc_logger = sc_logger.new(logfile, log_level)
   self.sc_common = sc_common.new(self.sc_logger)
-  self.sc_broker = sc_broker.new(self.sc_logger)
   self.sc_params = sc_params.new(self.sc_common, self.sc_logger)
 
 
