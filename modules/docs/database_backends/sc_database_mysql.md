@@ -292,11 +292,11 @@ local result = test_database_mysql:execute(query)
 --[[
   {
     {
-      id = "2712",
+      host_id = "2712",
       name = "central_1"
     },
     {
-      id = "2713",
+      host_id = "2713",
       name = "central_2"
     }
   }
