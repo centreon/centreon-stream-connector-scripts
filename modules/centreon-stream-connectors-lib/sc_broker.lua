@@ -44,19 +44,32 @@ function ScBroker:init_broker_cache_db_fallback()
 
   self.sc_database = sc_database.new("mysql", self.sc_common, self.sc_logger, self.sc_trigger, self.params, db_params)
 
+  local used_db_params = (self.sc_database and self.sc_database.database_backend.db_params) or db_params
+  local trigger_data = {
+    db_name = used_db_params.db_name,
+    db_user = used_db_params.db_user,
+    db_address = used_db_params.db_address,
+    db_port = used_db_params.db_port
+  }
+
   if not self.sc_database or not self.sc_database.database_backend.is_configuration_valid then
     self.sc_logger:error("[sc_broker:init_broker_cache_db_fallback]: Your database access parameters configuration is invalid and you have enabled the enable_broker_cache_db_fallback."
       .. " This option is going to be automatically disabled until you fix your stream connector configuration. You will have to restart your broker once done.")
     -- we disable broker cache db fallback if db config is invalid to avoid spamming the log file each time we try to check in the db
     self.params.enable_broker_cache_db_fallback = 0
+    trigger_data.reason = "invalid_configuration"
+    self.sc_trigger:run_trigger("sc_broker:init_broker_cache_db_fallback", "on-fail", trigger_data)
     return
   end
 
   if not self.sc_database:open_connection() then
     self.sc_logger:error("[sc_broker:init_broker_cache_db_fallback]: Couldn't open database connection that is needed since you have enabled the enable_broker_cache_db_fallback parameter."
       .. " A new attempt is going to be done each time the stream connector needs it.")
+    trigger_data.reason = "connection_failed"
+    self.sc_trigger:run_trigger("sc_broker:init_broker_cache_db_fallback", "on-fail", trigger_data)
   else
     self.sc_logger:debug("[sc_broker:init_broker_cache_db_fallback]: Connection to database has been done")
+    self.sc_trigger:run_trigger("sc_broker:init_broker_cache_db_fallback", "on-success", trigger_data)
   end
 
   self:build_broker_cache_fields_types()
@@ -158,6 +171,7 @@ function ScBroker:get_host_all_infos(host_id)
   -- return false only if no host information were found in broker cache
   if not host_info and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_host_all_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
+    self.sc_trigger:run_trigger("sc_broker:get_host_all_infos", "on-cache-miss", { host_id = host_id })
     return false
   elseif not host_info and self.params.enable_broker_cache_db_fallback == 1 then
     self.sc_logger:debug("[sc_broker:get_host_all_infos]: No host informatin found for host_id: " .. tostring(host_id) .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
@@ -250,6 +264,7 @@ function ScBroker:get_host_all_infos(host_id)
       WHERE host_id = ]] .. escaped_host_id .. " LIMIT 1"
     
     local result = self.sc_database:execute(query)
+    self.sc_trigger:run_trigger("sc_broker:get_host_all_infos", "on-db-fallback", { host_id = host_id, sc_database = self.sc_database, query = query, result = result })
 
     if not result then
       self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't get host " .. escaped_host_id .. " in the database")
@@ -289,6 +304,7 @@ function ScBroker:get_service_all_infos(host_id, service_id)
   if not service_info and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_service_all_infos]: No service information found for host_id:  " .. tostring(host_id)
       .. " and service_id: " .. tostring(service_id) .. ". Restarting centengine should fix this.")
+    self.sc_trigger:run_trigger("sc_broker:get_service_all_infos", "on-cache-miss", { host_id = host_id, service_id = service_id })
     return false
   elseif not service_info and self.params.enable_broker_cache_db_fallback == 1 then
     self.sc_logger:debug("[sc_broker:get_service_all_infos]: No service information found for host_id: " .. tostring(host_id)
@@ -384,6 +400,7 @@ function ScBroker:get_service_all_infos(host_id, service_id)
       WHERE host_id = ]] .. escaped_host_id .. " AND service_id = " .. escaped_service_id .. " LIMIT 1"
 
     local result = self.sc_database:execute(query)
+    self.sc_trigger:run_trigger("sc_broker:get_service_all_infos", "on-db-fallback", { host_id = host_id, service_id = service_id, sc_database = self.sc_database, query = query, result = result })
 
     if not result then
       self.sc_logger:error("[sc_broker:get_service_all_infos]: couldn't get service with host_id: " .. escaped_host_id
@@ -433,6 +450,7 @@ function ScBroker:get_host_infos(host_id, info)
   -- return host_id only if no host information were found in broker cache
   if not host_info then
     self.sc_logger:warning("[sc_broker:get_host_infos]: No host information found for host_id:  " .. tostring(host_id) .. ". Restarting centengine should fix this.")  
+    self.sc_trigger:run_trigger("sc_broker:get_host_infos", "on-cache-miss", { host_id = host_id })
     return host
   end
 
@@ -486,6 +504,7 @@ function ScBroker:get_service_infos(host_id, service_id, info)
   if not service_info then
     self.sc_logger:warning("[sc_broker:get_service_infos]: No service information found for host_id:  " .. tostring(host_id) .. " and service_id: " .. tostring(service_id) 
       .. ". Restarting centengine should fix this.")  
+    self.sc_trigger:run_trigger("sc_broker:get_service_infos", "on-cache-miss", { host_id = host_id, service_id = service_id })
     return service
   end
 
@@ -524,6 +543,7 @@ function ScBroker:get_hostgroups(host_id)
 
   -- return false if no hostgroups were found
   if not hostgroups and self.params.enable_broker_cache_db_fallback ~= 1 then
+    self.sc_trigger:run_trigger("sc_broker:get_hostgroups", "on-cache-miss", { host_id = host_id })
     return false
   elseif not hostgroups and self.params.enable_broker_cache_db_fallback == 1 then
     self.sc_logger:debug("[sc_broker:get_hostgroups]: No hostgroups found for host_id: " .. tostring(host_id)
@@ -544,6 +564,7 @@ function ScBroker:get_hostgroups(host_id)
       WHERE hhg.host_id = ]] .. escaped_host_id
 
     local result = self.sc_database:execute(query)
+    self.sc_trigger:run_trigger("sc_broker:get_hostgroups", "on-db-fallback", { host_id = host_id, sc_database = self.sc_database, query = query, result = result })
 
     if not result then
       self.sc_logger:error("[sc_broker:get_hostgroups]: couldn't get hostgroups for host_id: " .. escaped_host_id .. " from the database")
@@ -582,6 +603,7 @@ function ScBroker:get_servicegroups(host_id, service_id)
 
   -- return false if no servicegroups were found
   if not servicegroups and self.params.enable_broker_cache_db_fallback ~= 1 then
+    self.sc_trigger:run_trigger("sc_broker:get_servicegroups", "on-cache-miss", { host_id = host_id, service_id = service_id })
     return false
   elseif not servicegroups and self.params.enable_broker_cache_db_fallback == 1 then
     self.sc_logger:debug("[sc_broker:get_servicegroups]: No servicegroups found for host_id: " .. tostring(host_id)
@@ -604,6 +626,7 @@ function ScBroker:get_servicegroups(host_id, service_id)
       WHERE ssg.host_id = ]] .. escaped_host_id .. " AND ssg.service_id = " .. escaped_service_id
 
     local result = self.sc_database:execute(query)
+    self.sc_trigger:run_trigger("sc_broker:get_servicegroups", "on-db-fallback", { host_id = host_id, service_id = service_id, sc_database = self.sc_database, query = query, result = result })
 
     if not result then
       self.sc_logger:error("[sc_broker:get_servicegroups]: couldn't get servicegroups for host_id: " .. escaped_host_id
@@ -659,6 +682,7 @@ function ScBroker:get_severity(host_id, service_id)
   -- return false if no severity were found and db fallback is disabled
   if self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_severity]: no severity found in broker cache for " .. object_info)
+    self.sc_trigger:run_trigger("sc_broker:get_severity", "on-cache-miss", { host_id = host_id, service_id = service_id })
     return false
   end
 
@@ -692,6 +716,7 @@ function ScBroker:get_severity(host_id, service_id)
     WHERE ]] .. resource_filter .. " LIMIT 1"
 
   local result = self.sc_database:execute(query)
+  self.sc_trigger:run_trigger("sc_broker:get_severity", "on-db-fallback", { host_id = host_id, service_id = service_id, sc_database = self.sc_database, query = query, result = result })
 
   if not result then
     self.sc_logger:error("[sc_broker:get_severity]: couldn't get severity for " .. object_info .. " from the database")
@@ -726,6 +751,7 @@ function ScBroker:get_instance(instance_id)
   -- return false if no instance name is found
   if not name and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_instance]: couldn't get instance name from broker cache for instance id: " .. tostring(instance_id))
+    self.sc_trigger:run_trigger("sc_broker:get_instance", "on-cache-miss", { instance_id = instance_id })
     return false
   elseif not name and self.params.enable_broker_cache_db_fallback == 1 then
     self.sc_logger:debug("[sc_broker:get_instance]: couldn't get instance name from broker cache for instance id: " .. tostring(instance_id)
@@ -739,6 +765,7 @@ function ScBroker:get_instance(instance_id)
 
     local query = "SELECT name FROM instances WHERE instance_id = " .. escaped_instance_id .. " LIMIT 1"
     local result = self.sc_database:execute(query)
+    self.sc_trigger:run_trigger("sc_broker:get_instance", "on-db-fallback", { instance_id = instance_id, sc_database = self.sc_database, query = query, result = result })
 
     if not result then
       self.sc_logger:error("[sc_broker:get_instance]: couldn't get instance name for instance_id: " .. escaped_instance_id .. " from the database")
@@ -774,6 +801,7 @@ function ScBroker:get_ba_infos(ba_id)
   -- return false if no informations are found
   if ba_info == nil and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_ba_infos]: couldn't get ba informations in cache for ba_id: " .. tostring(ba_id))
+    self.sc_trigger:run_trigger("sc_broker:get_ba_infos", "on-cache-miss", { ba_id = ba_id })
     return false
   elseif ba_info == nil and self.params.enable_broker_cache_db_fallback == 1 then
     self.sc_logger:debug("[sc_broker:get_ba_infos]: couldn't get ba informations in cache for ba_id: " .. tostring(ba_id)
@@ -788,6 +816,7 @@ function ScBroker:get_ba_infos(ba_id)
     -- column names are the same as the index names returned by the broker cache
     local query = "SELECT ba_id, ba_name, ba_description FROM mod_bam_reporting_ba WHERE ba_id = " .. escaped_ba_id .. " LIMIT 1"
     local result = self.sc_database:execute(query)
+    self.sc_trigger:run_trigger("sc_broker:get_ba_infos", "on-db-fallback", { ba_id = ba_id, sc_database = self.sc_database, query = query, result = result })
 
     if not result then
       self.sc_logger:error("[sc_broker:get_ba_infos]: couldn't get ba informations for ba_id: " .. escaped_ba_id .. " from the database")
@@ -850,6 +879,7 @@ function ScBroker:get_bvs_infos(ba_id)
 
   -- return false if there are no bv information in the broker cache and db fallback is disabled
   if self.params.enable_broker_cache_db_fallback ~= 1 then
+    self.sc_trigger:run_trigger("sc_broker:get_bvs_infos", "on-cache-miss", { ba_id = ba_id })
     return false
   end
 
@@ -871,6 +901,7 @@ function ScBroker:get_bvs_infos(ba_id)
     WHERE rel.ba_id = ]] .. escaped_ba_id
 
   local result = self.sc_database:execute(query)
+  self.sc_trigger:run_trigger("sc_broker:get_bvs_infos", "on-db-fallback", { ba_id = ba_id, sc_database = self.sc_database, query = query, result = result })
 
   if not result then
     self.sc_logger:error("[sc_broker:get_bvs]: couldn't get bvs information for ba_id: " .. escaped_ba_id .. " from the database")
