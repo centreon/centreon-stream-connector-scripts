@@ -541,26 +541,69 @@ function ScBroker:get_severity(host_id, service_id)
 
   local service_id = service_id or nil
   local severity = nil
+  local object_info = nil
 
-  -- get host severity
   if service_id == nil then
+    -- get host severity
     severity = broker_cache:get_severity(host_id)
+    object_info = "host id: " .. tostring(host_id)
+  else
+    -- get service severity
+    severity = broker_cache:get_severity(host_id, service_id)
+    object_info = "host id: " .. tostring(host_id) .. " and service id: " .. tostring(service_id)
+  end
 
-    -- return false if no severity were found
-    if not severity then
-      self.sc_logger:warning("[sc_broker:get_severity]: no severity found in broker cache for host: " .. tostring(host_id))
-      return false
-    end
-
+  if severity then
     return severity
   end
 
-  -- get severity for service
-  severity = broker_cache:get_severity(host_id, service_id)
+  -- return false if no severity were found and db fallback is disabled
+  if self.params.enable_broker_cache_db_fallback ~= 1 then
+    self.sc_logger:warning("[sc_broker:get_severity]: no severity found in broker cache for " .. object_info)
+    return false
+  end
 
-  -- return false if no severity were found
+  self.sc_logger:debug("[sc_broker:get_severity]: no severity found in broker cache for " .. object_info
+    .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+  local escaped_host_id = self.sc_database:escape(tonumber(host_id))
+
+  if not escaped_host_id then
+    self.sc_logger:error("[sc_broker:get_severity]: couldn't escape host_id: " .. tostring(host_id) .. ". Can't search severity in the database")
+    return false
+  end
+
+  -- in the resources table, a host is type 1 with id = host_id. A service is type 0 with id = service_id and parent_id = host_id
+  local resource_filter = "r.type = 1 AND r.id = " .. escaped_host_id
+
+  if service_id ~= nil then
+    local escaped_service_id = self.sc_database:escape(tonumber(service_id))
+
+    if not escaped_service_id then
+      self.sc_logger:error("[sc_broker:get_severity]: couldn't escape service_id: " .. tostring(service_id) .. ". Can't search severity in the database")
+      return false
+    end
+
+    resource_filter = "r.type = 0 AND r.id = " .. escaped_service_id .. " AND r.parent_id = " .. escaped_host_id
+  end
+
+  local query = [[
+    SELECT s.level
+    FROM resources r
+    INNER JOIN severities s ON s.severity_id = r.severity_id
+    WHERE ]] .. resource_filter .. " LIMIT 1"
+
+  local result = self.sc_database:execute(query)
+
+  if not result then
+    self.sc_logger:error("[sc_broker:get_severity]: couldn't get severity for " .. object_info .. " from the database")
+    return false
+  end
+
+  -- broker cache returns the severity level as a number while the database returns it as a string
+  severity = result[1] and tonumber(result[1].level)
+
   if not severity then
-    self.sc_logger:warning("[sc_broker:get_severity]: no severity found in broker cache for host id: " .. tostring(host_id) .. " and service id: " .. tostring(service_id))
+    self.sc_logger:warning("[sc_broker:get_severity]: no severity found for " .. object_info .. " in the broker cache nor in the database.")
     return false
   end
 
