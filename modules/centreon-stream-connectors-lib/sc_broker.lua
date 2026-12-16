@@ -677,36 +677,68 @@ function ScBroker:get_bvs_infos(ba_id)
 
   -- get bvs id
   local bvs_id = broker_cache:get_bvs(ba_id)
-
-  -- return false if no bv id are found for ba_id
-  if bvs_id == nil or bvs_id == "" then
-    self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bvs for ba id: " .. tostring(ba_id))
-    return false
-  end
-
-  local bv_infos = nil
   local found_bv = false
   local bvs = {}
 
-  -- get bv info (name + description) for each found bv
-  for _, id in ipairs(bvs_id) do
-    bv_infos = broker_cache:get_bv(id)
+  if bvs_id == nil or bvs_id == "" then
+    self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bvs for ba id: " .. tostring(ba_id))
+  else
+    local bv_infos = nil
 
-    -- add bv information to the list
-    if bv_infos then
-      table.insert(bvs,bv_infos)
-      found_bv = true
-    else 
-      self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bv information for bv id: " .. tostring(bv_id))
+    -- get bv info (name + description) for each found bv
+    for _, id in ipairs(bvs_id) do
+      bv_infos = broker_cache:get_bv(id)
+
+      -- add bv information to the list
+      if bv_infos then
+        table.insert(bvs, bv_infos)
+        found_bv = true
+      else
+        self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bv information for bv id: " .. tostring(id))
+      end
     end
   end
 
-  -- return false if there are no bv information
-  if not found_bv then
+  if found_bv then
+    return bvs
+  end
+
+  -- return false if there are no bv information in the broker cache and db fallback is disabled
+  if self.params.enable_broker_cache_db_fallback ~= 1 then
     return false
   end
 
-  return bvs
+  self.sc_logger:debug("[sc_broker:get_bvs]: couldn't get bvs information in cache for ba_id: " .. tostring(ba_id)
+    .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+  local escaped_ba_id = self.sc_database:escape(tonumber(ba_id))
+
+  if not escaped_ba_id then
+    self.sc_logger:error("[sc_broker:get_bvs]: couldn't escape ba_id: " .. tostring(ba_id) .. ". Can't search bvs information in the database")
+    return false
+  end
+
+  local query = [[
+    SELECT bv.bv_id,
+      bv.bv_name,
+      bv.bv_description
+    FROM mod_bam_reporting_relations_ba_bv rel
+    INNER JOIN mod_bam_reporting_bv bv ON bv.bv_id = rel.bv_id
+    WHERE rel.ba_id = ]] .. escaped_ba_id
+
+  local result = self.sc_database:execute(query)
+
+  if not result then
+    self.sc_logger:error("[sc_broker:get_bvs]: couldn't get bvs information for ba_id: " .. escaped_ba_id .. " from the database")
+    return false
+  end
+
+  if not result[1] then
+    self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bvs information for ba_id: " .. tostring(ba_id)
+      .. " in the broker cache nor in the database.")
+    return false
+  end
+
+  return result
 end
 
 return sc_broker
