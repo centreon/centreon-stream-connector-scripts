@@ -1056,7 +1056,13 @@ function ScParams:check_params()
   self.params.metric_replacement_character = self.common:ifnil_or_empty(self.params.metric_replacement_character, "_")
   self.params.output_size_limit = self.common:if_wrong_type(self.params.output_size_limit, "number", "")
   self.params.delta_host_status_change_allow = self.common:if_wrong_type(self.params.delta_host_status_change_allow, "number", 20)
-  
+  self.params.enable_broker_cache_db_fallback = self.common:if_wrong_type(self.params.enable_broker_cache_db_fallback, "number", 0)
+  self.params["sc_broker.db_fallback.db_address"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_address"], "string", "")
+  self.params["sc_broker.db_fallback.db_port"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_port"], "number", 3306)
+  self.params["sc_broker.db_fallback.db_name"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_name"], "string", "centreon_storage")
+  self.params["sc_broker.db_fallback.db_user"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_user"], "string", "centreon")
+  self.params["sc_broker.db_fallback.db_password"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_password"], "string", "")
+
   if self.params.accepted_hostgroups ~= '' and self.params.rejected_hostgroups ~= '' then
     self.logger:error("[sc_params:check_params]: Parameters accepted_hostgroups and rejected_hostgroups cannot be used together. None will be used.")
   end
