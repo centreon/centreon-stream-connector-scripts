@@ -7,7 +7,6 @@
 
 local sc_broker = {}
 
-local sc_logger = require("centreon-stream-connectors-lib.sc_logger")
 local sc_database = require("centreon-stream-connectors-lib.sc_database")
 
 local ScBroker = {}
@@ -15,48 +14,134 @@ local ScBroker = {}
 function sc_broker.new(sc_logger, params, sc_common, sc_trigger)
   local self = {}
 
-  self.sc_logger = sc_logger
-  if not self.sc_logger then 
-    self.sc_logger = sc_logger.new()
-  end
+  -- the sc_logger module is required here because the sc_logger parameter hides it
+  self.sc_logger = sc_logger or require("centreon-stream-connectors-lib.sc_logger").new()
 
   self.params = params
-  self.sc_common = common
+  self.sc_common = sc_common
   self.sc_trigger = sc_trigger
 
+  setmetatable(self, { __index = ScBroker })
+
   if (self.params.enable_broker_cache_db_fallback == 1) then
-    local db_params = {
-      db_user = self.params["sc_broker.db_fallback.db_user"],
-      db_password = self.params["sc_broker.db_fallback.db_password"],
-      db_port = self.params["sc_broker.db_fallback.db_port"],
-      db_name = self.params["sc_broker.db_fallback.db_name"],
-      db_address = self.params["sc_broker.db_fallback.db_address"],
-    }
-
-    self.sc_database = sc_database.new("mysql", self.sc_common, self.sc_logger, self.sc_trigger, self.sc_params, db_params)
-
-    if not self.sc_database.is_configuration_valid then
-      self.sc_logger:error("[sc_broker.new]: Your database access parameters configuration is invalid and you have enabled the enable_broker_cache_db_fallback."
-        .. " This option is going to be automatically disabled until you fix your stream connector configuration. You will have to restart your broker once done.")
-      -- we disable broker cache db fallback if db config is invalid to avoid spamming the log file each time we try to check in the db
-      self.params.enable_broker_cache_db_fallback = 0
-    else
-      local db_connection = self.sc_database:open_connection()
-      
-      if not db_connection then
-        self.sc_logger:error("[sc_broker.new]: Couldn't open database connection that is needed since you have enabled the enable_broker_cache_db_fallback parameter. A new attempt is going to be done each time the stream connector needs it.")
-      else
-        self.sc_logger:debug("[sc_broker.new]: Connection to database has been done")
-      end
-    end
+    self:init_broker_cache_db_fallback()
   end
 
-  setmetatable(self, { __index = ScBroker })
   return self
 end
 
+--- init_broker_cache_db_fallback: prepare everything needed to search information in the database when the broker cache doesn't have it
+-- open the database connection and build the type mapping used to convert database values.
+-- enable_broker_cache_db_fallback is set to 0 if the database configuration is invalid
+function ScBroker:init_broker_cache_db_fallback()
+  local db_params = {
+    db_user = self.params["sc_broker.db_fallback.db_user"],
+    db_password = self.params["sc_broker.db_fallback.db_password"],
+    db_port = self.params["sc_broker.db_fallback.db_port"],
+    db_name = self.params["sc_broker.db_fallback.db_name"],
+    db_address = self.params["sc_broker.db_fallback.db_address"],
+  }
 
---- get_host_all_infos: retrieve all informations from a host 
+  self.sc_database = sc_database.new("mysql", self.sc_common, self.sc_logger, self.sc_trigger, self.params, db_params)
+
+  if not self.sc_database or not self.sc_database.database_backend.is_configuration_valid then
+    self.sc_logger:error("[sc_broker:init_broker_cache_db_fallback]: Your database access parameters configuration is invalid and you have enabled the enable_broker_cache_db_fallback."
+      .. " This option is going to be automatically disabled until you fix your stream connector configuration. You will have to restart your broker once done.")
+    -- we disable broker cache db fallback if db config is invalid to avoid spamming the log file each time we try to check in the db
+    self.params.enable_broker_cache_db_fallback = 0
+    return
+  end
+
+  if not self.sc_database:open_connection() then
+    self.sc_logger:error("[sc_broker:init_broker_cache_db_fallback]: Couldn't open database connection that is needed since you have enabled the enable_broker_cache_db_fallback parameter."
+      .. " A new attempt is going to be done each time the stream connector needs it.")
+  else
+    self.sc_logger:debug("[sc_broker:init_broker_cache_db_fallback]: Connection to database has been done")
+  end
+
+  self:build_broker_cache_fields_types()
+end
+
+--- build_broker_cache_fields_types: build the type mapping used to convert database values
+-- when using cache db fallback, we need to return the same data type than what broker do
+-- since the sql query only return strings, we need to state which fields need to be converted and how.
+-- every field that is not listed is a string
+function ScBroker:build_broker_cache_fields_types()
+  local broker_cache_types = {
+    host = {
+      boolean = {
+        "acknowledged", "active_checks", "check_freshness", "checked", "default_active_checks",
+        "default_event_handler_enabled", "default_flap_detection", "default_notify", "default_passive_checks",
+        "enabled", "event_handler_enabled", "flap_detection", "flap_detection_on_down",
+        "flap_detection_on_unreachable", "flap_detection_on_up", "flapping", "no_more_notification", "notify",
+        "notify_on_down", "notify_on_downtime", "notify_on_flapping", "notify_on_recovery", "notify_on_unreachable",
+        "obsess_over_host", "passive_checks", "retain_nonstatus_information", "retain_status_information",
+        "should_be_scheduled", "stalk_on_down", "stalk_on_unreachable", "stalk_on_up"
+      },
+      number = {
+        "acknowledgement_type", "check_attempt", "check_interval", "check_type", "execution_time",
+        "first_notification_delay", "freshness_threshold", "high_flap_threshold", "host_id", "instance_id",
+        "last_check_value", "last_hard_state", "last_hard_state_change", "last_state_change", "last_time_down",
+        "last_time_up", "last_update", "latency", "low_flap_threshold", "max_check_attempts", "next_check",
+        "notification_interval", "notification_number", "percent_state_change", "retry_interval",
+        "scheduled_downtime_depth", "state", "state_type"
+      }
+    },
+    service = {
+      boolean = {
+        "acknowledged", "active_checks", "check_freshness", "checked", "default_active_checks",
+        "default_event_handler_enabled", "default_flap_detection", "default_notify", "default_passive_checks",
+        "enabled", "event_handler_enabled", "flap_detection", "flap_detection_on_critical", "flap_detection_on_ok",
+        "flap_detection_on_unknown", "flap_detection_on_warning", "flapping", "no_more_notifications", "notify",
+        "notify_on_critical", "notify_on_downtime", "notify_on_flapping", "notify_on_recovery", "notify_on_unknown",
+        "notify_on_warning", "obsess_over_service", "passive_checks", "retain_nonstatus_information",
+        "retain_status_information", "should_be_scheduled", "stalk_on_critical", "stalk_on_ok", "stalk_on_unknown",
+        "stalk_on_warning", "volatile"
+      },
+      number = {
+        "acknowledgement_type", "check_attempt", "check_interval", "check_type", "execution_time",
+        "first_notification_delay", "freshness_threshold", "high_flap_threshold", "host_id", "last_check",
+        "last_hard_state", "last_hard_state_change", "last_state_change", "last_time_critical", "last_time_ok",
+        "last_update", "latency", "low_flap_threshold", "max_check_attempts", "next_check", "notification_interval",
+        "notification_number", "percent_state_change", "retry_interval", "scheduled_downtime_depth", "service_id",
+        "state", "state_type"
+      }
+    }
+  }
+
+  -- turn the lists into { field_name = "boolean"|"number" } lookup tables
+  self.broker_cache_fields_types = {}
+
+  for object_type, types in pairs(broker_cache_types) do
+    self.broker_cache_fields_types[object_type] = {}
+
+    for value_type, fields in pairs(types) do
+      for _, field in ipairs(fields) do
+        self.broker_cache_fields_types[object_type][field] = value_type
+      end
+    end
+  end
+end
+
+--- convert_db_row: give database values the same type as the ones returned by the broker cache
+-- @param row (table) a row returned by sc_database:execute() (all values are strings)
+-- @param object_type (string) the type of object (host or service), must be a key of self.broker_cache_fields_types
+-- @return row (table) the same row with booleans and numbers converted
+function ScBroker:convert_db_row(row, object_type)
+  local field_types = self.broker_cache_fields_types[object_type]
+
+  for field, value in pairs(row) do
+    if field_types[field] == "boolean" then
+      row[field] = (value == "1" or value == 1)
+    elseif field_types[field] == "number" then
+      row[field] = tonumber(value)
+    end
+  end
+
+  return row
+end
+
+--- get_host_all_infos: retrieve all informations from a host
 -- @param host_id (number)
 -- @return false (boolean) if host_id isn't valid or no information were found in broker cache
 -- @return host_info (table) all the informations from the host
@@ -178,6 +263,8 @@ function ScBroker:get_host_all_infos(host_id)
         .. " in the broker cache nor in the database.")
       return false
     end
+
+    host_info = self:convert_db_row(host_info, "host")
   end
 
   return host_info
@@ -311,6 +398,8 @@ function ScBroker:get_service_all_infos(host_id, service_id)
         .. " and service_id: " .. tostring(service_id) .. " in the broker cache nor in the database.")
       return false
     end
+
+    service_info = self:convert_db_row(service_info, "service")
   end
 
   return service_info
@@ -465,6 +554,11 @@ function ScBroker:get_hostgroups(host_id)
       return false
     end
 
+    -- broker cache returns group_id as a number while the database returns it as a string
+    for _, group in ipairs(result) do
+      group.group_id = tonumber(group.group_id)
+    end
+
     hostgroups = result
   end
 
@@ -519,6 +613,11 @@ function ScBroker:get_servicegroups(host_id, service_id)
 
     if not result[1] then
       return false
+    end
+
+    -- broker cache returns group_id as a number while the database returns it as a string
+    for _, group in ipairs(result) do
+      group.group_id = tonumber(group.group_id)
     end
 
     servicegroups = result
@@ -702,6 +801,9 @@ function ScBroker:get_ba_infos(ba_id)
         .. " in the broker cache nor in the database.")
       return false
     end
+
+    -- broker cache returns ba_id as a number while the database returns it as a string
+    ba_info.ba_id = tonumber(ba_info.ba_id)
   end
 
   return ba_info
@@ -779,6 +881,11 @@ function ScBroker:get_bvs_infos(ba_id)
     self.sc_logger:warning("[sc_broker:get_bvs]: couldn't get bvs information for ba_id: " .. tostring(ba_id)
       .. " in the broker cache nor in the database.")
     return false
+  end
+
+  -- broker cache returns bv_id as a number while the database returns it as a string
+  for _, bv in ipairs(result) do
+    bv.bv_id = tonumber(bv.bv_id)
   end
 
   return result
