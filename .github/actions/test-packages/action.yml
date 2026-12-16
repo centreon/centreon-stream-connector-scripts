@@ -357,7 +357,8 @@ runs:
           echo "Package installation..."
           error_output=$(apt-get install -y "$package" 2>&1) || { echo "$error_output" >> "$error_log"; echo "Error during installation of the package $package" >> "$error_log"; true; }
           echo "Package installation done."
-          pack_name=$(echo "$package" | sed 's/\.\///' | sed 's/_[0-9\.-]*~[a-z]*_.*\.deb//')
+          pack_name=${package#./}
+          pack_name=${pack_name%%_*}
           case "$TEST_TYPE" in
             dependency)
               test_dir="tests/packaging/dependencies"

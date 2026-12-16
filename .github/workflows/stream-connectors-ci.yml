@@ -36,7 +36,7 @@ jobs:
 
   detect-changes:
     needs: [dependency-scan]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       # a manual run builds, tests and delivers what has been asked through its inputs; a release tag builds nothing
       lib: ${{ github.ref_type == 'tag' && 'false' || (github.event_name == 'workflow_dispatch' && (inputs.build_lib && 'true' || 'false') || steps.filter.outputs.lib) }}
@@ -120,12 +120,17 @@ jobs:
               - *ci
               - centreon-certified/**
               - packaging/connectors/**
+              - .github/scripts/render-connector-nfpm.sh
+              - .github/scripts/check-connectors-packaging.sh
+              - .github/scripts/connector-manifest.jq
+              - .github/scripts/connectors-lua-modules.json
             # what a release tag promotes: CI-only changes are not released,
-            # but stream-connectors.yml holds the dependencies of the connectors packages
+            # but stream-connectors.yml and render-connector-nfpm.sh build the connectors packages
             connectors_code:
               - centreon-certified/**
               - packaging/connectors/**
               - .github/workflows/stream-connectors.yml
+              - .github/scripts/render-connector-nfpm.sh
 
   stream-connectors-lib:
     needs: [detect-changes]
@@ -197,7 +202,7 @@ jobs:
   ci-status:
     needs: [dependency-scan, detect-changes, stream-connectors-lib, stream-connectors, stream-connectors-lib-delivery, stream-connectors-delivery]
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check jobs result
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
