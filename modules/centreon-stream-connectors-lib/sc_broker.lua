@@ -630,9 +630,35 @@ function ScBroker:get_ba_infos(ba_id)
   local ba_info = broker_cache:get_ba(ba_id)
 
   -- return false if no informations are found
-  if ba_info == nil then
+  if ba_info == nil and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_ba_infos]: couldn't get ba informations in cache for ba_id: " .. tostring(ba_id))
     return false
+  elseif ba_info == nil and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_ba_infos]: couldn't get ba informations in cache for ba_id: " .. tostring(ba_id)
+      .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_ba_id = self.sc_database:escape(tonumber(ba_id))
+
+    if not escaped_ba_id then
+      self.sc_logger:error("[sc_broker:get_ba_infos]: couldn't escape ba_id: " .. tostring(ba_id) .. ". Can't search ba informations in the database")
+      return false
+    end
+
+    -- column names are the same as the index names returned by the broker cache
+    local query = "SELECT ba_id, ba_name, ba_description FROM mod_bam_reporting_ba WHERE ba_id = " .. escaped_ba_id .. " LIMIT 1"
+    local result = self.sc_database:execute(query)
+
+    if not result then
+      self.sc_logger:error("[sc_broker:get_ba_infos]: couldn't get ba informations for ba_id: " .. escaped_ba_id .. " from the database")
+      return false
+    end
+
+    ba_info = result[1]
+
+    if not ba_info then
+      self.sc_logger:warning("[sc_broker:get_ba_infos]: couldn't get ba informations for ba_id: " .. tostring(ba_id)
+        .. " in the broker cache nor in the database.")
+      return false
+    end
   end
 
   return ba_info
