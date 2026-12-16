@@ -191,10 +191,118 @@ function ScBroker:get_service_all_infos(host_id, service_id)
   local service_info = broker_cache:get_service(host_id, service_id)
 
   -- return false only if no service information were found in broker cache
-  if not service_info then
-    self.sc_logger:warning("[sc_broker:get_service_all_infos]: No service information found for host_id:  " .. tostring(host_id) 
+  if not service_info and self.params.enable_broker_cache_db_fallback ~= 1 then
+    self.sc_logger:warning("[sc_broker:get_service_all_infos]: No service information found for host_id:  " .. tostring(host_id)
       .. " and service_id: " .. tostring(service_id) .. ". Restarting centengine should fix this.")
     return false
+  elseif not service_info and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_service_all_infos]: No service information found for host_id: " .. tostring(host_id)
+      .. " and service_id: " .. tostring(service_id) .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_host_id = self.sc_database:escape(tonumber(host_id))
+    local escaped_service_id = self.sc_database:escape(tonumber(service_id))
+
+    if not escaped_host_id or not escaped_service_id then
+      self.sc_logger:error("[sc_broker:get_service_all_infos]: couldn't escape host_id: " .. tostring(host_id) .. " or service_id: " .. tostring(service_id)
+        .. ". Can't search service information in the database")
+      return false
+    end
+
+    -- need to make sure that we have the exact same index names than what is returned by broker cache
+    local query = [[
+      SELECT acknowledged,
+        acknowledgement_type,
+        action_url,
+        active_checks,
+        check_attempt,
+        check_command,
+        check_freshness,
+        check_interval,
+        check_period,
+        check_type,
+        checked,
+        default_active_checks,
+        default_event_handler_enabled,
+        default_flap_detection,
+        default_notify,
+        default_passive_checks,
+        description,
+        display_name,
+        enabled,
+        event_handler,
+        event_handler_enabled,
+        execution_time,
+        first_notification_delay,
+        flap_detection,
+        flap_detection_on_critical,
+        flap_detection_on_ok,
+        flap_detection_on_unknown,
+        flap_detection_on_warning,
+        flapping,
+        freshness_threshold,
+        high_flap_threshold,
+        host_id,
+        icon_image,
+        icon_image_alt,
+        last_check,
+        last_hard_state,
+        last_hard_state_change,
+        last_state_change,
+        last_time_critical,
+        last_time_ok,
+        last_update,
+        latency,
+        low_flap_threshold,
+        max_check_attempts,
+        next_check,
+        no_more_notifications,
+        notes,
+        notes_url,
+        notification_interval,
+        notification_number,
+        notification_period,
+        notify,
+        notify_on_critical,
+        notify_on_downtime,
+        notify_on_flapping,
+        notify_on_recovery,
+        notify_on_unknown,
+        notify_on_warning,
+        obsess_over_service,
+        output,
+        passive_checks,
+        percent_state_change,
+        perfdata,
+        retain_nonstatus_information,
+        retain_status_information,
+        retry_interval,
+        scheduled_downtime_depth,
+        service_id,
+        should_be_scheduled,
+        stalk_on_critical,
+        stalk_on_ok,
+        stalk_on_unknown,
+        stalk_on_warning,
+        state,
+        state_type,
+        volatile
+      FROM services
+      WHERE host_id = ]] .. escaped_host_id .. " AND service_id = " .. escaped_service_id .. " LIMIT 1"
+
+    local result = self.sc_database:execute(query)
+
+    if not result then
+      self.sc_logger:error("[sc_broker:get_service_all_infos]: couldn't get service with host_id: " .. escaped_host_id
+        .. " and service_id: " .. escaped_service_id .. " from the database")
+      return false
+    end
+
+    service_info = result[1]
+
+    if not service_info then
+      self.sc_logger:warning("[sc_broker:get_service_all_infos]: No service information found for host_id: " .. tostring(host_id)
+        .. " and service_id: " .. tostring(service_id) .. " in the broker cache nor in the database.")
+      return false
+    end
   end
 
   return service_info
