@@ -582,9 +582,34 @@ function ScBroker:get_instance(instance_id)
   local name = broker_cache:get_instance_name(instance_id)
 
   -- return false if no instance name is found
-  if not name then
+  if not name and self.params.enable_broker_cache_db_fallback ~= 1 then
     self.sc_logger:warning("[sc_broker:get_instance]: couldn't get instance name from broker cache for instance id: " .. tostring(instance_id))
     return false
+  elseif not name and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_instance]: couldn't get instance name from broker cache for instance id: " .. tostring(instance_id)
+      .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_instance_id = self.sc_database:escape(tonumber(instance_id))
+
+    if not escaped_instance_id then
+      self.sc_logger:error("[sc_broker:get_instance]: couldn't escape instance_id: " .. tostring(instance_id) .. ". Can't search instance name in the database")
+      return false
+    end
+
+    local query = "SELECT name FROM instances WHERE instance_id = " .. escaped_instance_id .. " LIMIT 1"
+    local result = self.sc_database:execute(query)
+
+    if not result then
+      self.sc_logger:error("[sc_broker:get_instance]: couldn't get instance name for instance_id: " .. escaped_instance_id .. " from the database")
+      return false
+    end
+
+    name = result[1] and result[1].name
+
+    if not name then
+      self.sc_logger:warning("[sc_broker:get_instance]: couldn't get instance name for instance id: " .. tostring(instance_id)
+        .. " in the broker cache nor in the database.")
+      return false
+    end
   end
 
   return name
