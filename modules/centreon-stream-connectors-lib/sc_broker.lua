@@ -164,10 +164,18 @@ function ScBroker:get_host_all_infos(host_id)
       FROM hosts
       WHERE host_id = ]] .. escaped_host_id .. " LIMIT 1"
     
-    local host_info = self.sc_database:execute(query)
+    local result = self.sc_database:execute(query)
+
+    if not result then
+      self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't get host " .. escaped_host_id .. " in the database")
+      return false
+    end
+
+    host_info = result[1]
 
     if not host_info then
-      self.sc_logger:error("[sc_broker:get_host_all_infos]: couldn't get host " .. escaped_host_id .. " in the database")
+      self.sc_logger:warning("[sc_broker:get_host_all_infos]: No host information found for host_id: " .. tostring(host_id)
+        .. " in the broker cache nor in the database.")
       return false
     end
   end
@@ -426,10 +434,40 @@ function ScBroker:get_hostgroups(host_id)
   local hostgroups = broker_cache:get_hostgroups(host_id)
 
   -- return false if no hostgroups were found
-  if not hostgroups then
+  if not hostgroups and self.params.enable_broker_cache_db_fallback ~= 1 then
     return false
+  elseif not hostgroups and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_hostgroups]: No hostgroups found for host_id: " .. tostring(host_id)
+      .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_host_id = self.sc_database:escape(tonumber(host_id))
+
+    if not escaped_host_id then
+      self.sc_logger:error("[sc_broker:get_hostgroups]: couldn't escape host_id: " .. tostring(host_id) .. ". Can't search hostgroups in the database")
+      return false
+    end
+
+    -- need to make sure that we have the exact same index names than what is returned by broker cache
+    local query = [[
+      SELECT hg.hostgroup_id AS group_id,
+        hg.name AS group_name
+      FROM hosts_hostgroups hhg
+      INNER JOIN hostgroups hg ON hg.hostgroup_id = hhg.hostgroup_id
+      WHERE hhg.host_id = ]] .. escaped_host_id
+
+    local result = self.sc_database:execute(query)
+
+    if not result then
+      self.sc_logger:error("[sc_broker:get_hostgroups]: couldn't get hostgroups for host_id: " .. escaped_host_id .. " from the database")
+      return false
+    end
+
+    if not result[1] then
+      return false
+    end
+
+    hostgroups = result
   end
-  
+
   return hostgroups
 end
 
