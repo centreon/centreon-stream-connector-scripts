@@ -487,10 +487,43 @@ function ScBroker:get_servicegroups(host_id, service_id)
   local servicegroups = broker_cache:get_servicegroups(host_id, service_id)
 
   -- return false if no servicegroups were found
-  if not servicegroups then
+  if not servicegroups and self.params.enable_broker_cache_db_fallback ~= 1 then
     return false
+  elseif not servicegroups and self.params.enable_broker_cache_db_fallback == 1 then
+    self.sc_logger:debug("[sc_broker:get_servicegroups]: No servicegroups found for host_id: " .. tostring(host_id)
+      .. " and service_id: " .. tostring(service_id) .. ". enable_broker_cache_db_fallback is enabled, trying to get information from the database...")
+    local escaped_host_id = self.sc_database:escape(tonumber(host_id))
+    local escaped_service_id = self.sc_database:escape(tonumber(service_id))
+
+    if not escaped_host_id or not escaped_service_id then
+      self.sc_logger:error("[sc_broker:get_servicegroups]: couldn't escape host_id: " .. tostring(host_id) .. " or service_id: " .. tostring(service_id)
+        .. ". Can't search servicegroups in the database")
+      return false
+    end
+
+    -- need to make sure that we have the exact same index names than what is returned by broker cache
+    local query = [[
+      SELECT sg.servicegroup_id AS group_id,
+        sg.name AS group_name
+      FROM services_servicegroups ssg
+      INNER JOIN servicegroups sg ON sg.servicegroup_id = ssg.servicegroup_id
+      WHERE ssg.host_id = ]] .. escaped_host_id .. " AND ssg.service_id = " .. escaped_service_id
+
+    local result = self.sc_database:execute(query)
+
+    if not result then
+      self.sc_logger:error("[sc_broker:get_servicegroups]: couldn't get servicegroups for host_id: " .. escaped_host_id
+        .. " and service_id: " .. escaped_service_id .. " from the database")
+      return false
+    end
+
+    if not result[1] then
+      return false
+    end
+
+    servicegroups = result
   end
-  
+
   return servicegroups
 end
 
