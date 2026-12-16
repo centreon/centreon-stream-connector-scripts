@@ -25,7 +25,7 @@
 | ------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------- |
 | sc_common                | basic methods for lua                            | you can use it when you want to simplify your code                        | [Documentation](sc_common.md)                |
 | sc_logger                | methods that handle logging with centreon broker | When you want to log a message from your stream connector                 | [Documentation](sc_logger.md)                |
-| sc_broker                | wrapper methods for broker cache                 | when you need something from the broker cache                             | [Documentation](sc_broker.md)                |
+| sc_broker                | wrapper methods for broker cache (with an optional database fallback) | when you need something from the broker cache                             | [Documentation](sc_broker.md)                |
 | sc_param                 | handles parameters for stream connectors         | when you want to initiate a stream connector with all standard parameters | [Documentation](sc_param.md)                 |
 | sc_event                 | methods to help you interact with a broker event | when you want to check event data                                         | [Documentation](sc_event.md)                 |
 | sc_macros                | methods to help you convert macros               | when you want to use macros in your stream connector                      | [Documentation](sc_macros.md)                |
@@ -87,6 +87,9 @@
 | get_instance          | retrieve the name of the poller using the instance id from the broker cache      | [Documentation](sc_broker.md#get_instance-method)          |
 | get_ba_infos          | retrieve the name and description of a BA from the broker cache                  | [Documentation](sc_broker.md#get_ba_infos-method)          |
 | get_bvs_infos         | retrieve the name and description of all BV linked to a BA                       | [Documentation](sc_broker.md#get_bvs_infos-method)         |
+| init_broker_cache_db_fallback | prepare the database fallback used when the broker cache misses (database connection and type mapping) | [Documentation](sc_broker.md#init_broker_cache_db_fallback-method) |
+| build_broker_cache_fields_types | build the list of host and service fields that must be converted to booleans or numbers | [Documentation](sc_broker.md#build_broker_cache_fields_types-method) |
+| convert_db_row | give database values the same type as the ones returned by the broker cache | [Documentation](sc_broker.md#convert_db_row-method) |
 
 ## sc_param methods
 
