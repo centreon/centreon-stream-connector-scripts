@@ -139,6 +139,7 @@ If one of the sc_broker.db_fallback.* parameters is empty, the value of the matc
 - when a get_* method doesn't find the information in the broker cache, a debug message is logged and the database is queried
 - the returned information has the same structure, field names and value types (booleans, numbers, strings) as the one returned by the broker cache ([convert_db_row](#convert_db_row-method))
 - if the information isn't in the database either, a warning is logged and the method returns false, just like it does without the fallback
+- triggers are available on the database connection, on cache misses and on database fallback queries. See [how to use triggers](how_to_use_triggers.md#sc_brokerinit_broker_cache_db_fallback--on-success)
 
 ### Database fallback: data sources
 

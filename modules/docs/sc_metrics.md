@@ -77,11 +77,11 @@ local test_common = sc_common.new(test_logger)
 -- create a new instance of the sc_param module
 local test_param = sc_param.new(test_common, test_logger)
 
--- create a new instance of the sc_broker module
-local test_broker = sc_broker.new(test_logger)
-
 -- create a new instance of the sc_trigger module
 local test_trigger = sc_trigger.new(test_param.params, test_common, test_logger)
+
+-- create a new instance of the sc_broker module
+local test_broker = sc_broker.new(test_logger, test_param.params, test_common, test_trigger)
 
 -- create a new instance of the sc_storage module
 local test_storage = sc_storage.new(test_common, test_logger, test_param.params, test_trigger)
