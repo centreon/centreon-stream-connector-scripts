@@ -155,6 +155,8 @@ Constructor must be initialized with 7 parameters
 - a sc_storage instance
 - a sc_trigger instance, it is used to run the triggers registered by the user at various points of the event lifecycle
 
+Each time a sc_event instance is created, the [sc_event:new / on-event-received](how_to_use_triggers.md#sc_eventnew--on-event-received) trigger is fired.
+
 ### constructor: Example
 
 ```lua
@@ -184,11 +186,11 @@ local test_common = sc_common.new(test_logger)
 -- create a new instance of the sc_param module
 local test_param = sc_param.new(test_common, test_logger)
 
--- create a new instance of the sc_broker module
-local test_broker = sc_broker.new(test_logger)
-
 -- create a new instance of the sc_trigger module
 local test_trigger = sc_trigger.new(test_param.params, test_common, test_logger)
+
+-- create a new instance of the sc_broker module
+local test_broker = sc_broker.new(test_logger, test_param.params, test_common, test_trigger)
 
 -- create a new instance of the sc_storage module
 local test_storage = sc_storage.new(test_common, test_logger, test_param.params, test_trigger)

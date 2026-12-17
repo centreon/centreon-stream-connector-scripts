@@ -7,6 +7,7 @@
   - [Available triggers](#available-triggers)
     - [EventQueue:new / on-init](#eventqueuenew--on-init)
     - [EventQueue:add / on-event-add](#eventqueueadd--on-event-add)
+    - [sc\_event:new / on-event-received](#sc_eventnew--on-event-received)
     - [sc\_flush:create\_new\_virtual\_queue / on-create](#sc_flushcreate_new_virtual_queue--on-create)
     - [sc\_flush:add\_queue\_metadata / on-add](#sc_flushadd_queue_metadata--on-add)
     - [sc\_flush:reset\_all\_queues / on-reset](#sc_flushreset_all_queues--on-reset)
@@ -25,6 +26,10 @@
     - [sc\_database\_mysql:open\_connection / on-success](#sc_database_mysqlopen_connection--on-success)
     - [sc\_database\_mysql:open\_connection / on-fail](#sc_database_mysqlopen_connection--on-fail)
     - [sc\_database\_mysql:close\_connection / on-success](#sc_database_mysqlclose_connection--on-success)
+    - [sc\_broker:init\_broker\_cache\_db\_fallback / on-success](#sc_brokerinit_broker_cache_db_fallback--on-success)
+    - [sc\_broker:init\_broker\_cache\_db\_fallback / on-fail](#sc_brokerinit_broker_cache_db_fallback--on-fail)
+    - [sc\_broker get methods / on-cache-miss](#sc_broker-get-methods--on-cache-miss)
+    - [sc\_broker get methods / on-db-fallback](#sc_broker-get-methods--on-db-fallback)
 
 ## Introduction
 
@@ -123,6 +128,32 @@ self:register_trigger("EventQueue:add", "on-event-add", function(data)
   data.formatted_event.my_custom_field = "hello from my trigger file"
   -- full_event_data grants access to everything, including fields that never made it into formatted_event
   data.formatted_event.host_id = data.full_event_data.host_id
+end)
+```
+
+### sc_event:new / on-event-received
+
+**When triggered:** every time the stream connector receives an event from Centreon Broker, at the end of the [sc_event](sc_event.md) constructor. It is fired **before** the event is checked by the stream connector filters (accepted categories, elements, hostgroups, states...): it is also fired for events that are going to be dropped. Metrics stream connectors fire it as well since the [sc_metrics](sc_metrics.md) module creates a sc_event instance for each event.
+
+**Returned default value:** no default value declared for this trigger
+
+**Return value:** ignored, no return value is expected. However `data.event` is given to you by reference: fields that you add or edit on it are kept for the rest of the event processing (filters, formatting, sending).
+
+**data table:**
+
+| index | type | description |
+| - | - | - |
+| event | table | the event table used by the stream connector. Every raw field from the Centreon Broker event can be read from it (for example `data.event.host_id`). Its `cache` index is still empty at this point because the broker cache information is gathered later, while the event is checked |
+
+The raw Centreon Broker fields are reachable through a metatable: you can read them directly, but `pairs(data.event)` only lists the fields that have been added on the event table itself (`cache` and your own fields), not the raw Centreon Broker ones.
+
+**Example:**
+
+```lua
+self:register_trigger("sc_event:new", "on-event-received", function(data)
+  -- keep the time at which the stream connector received the event
+  data.event.received_at = os.time()
+  self.sc_logger:debug("received event category: " .. tostring(data.event.category) .. ", element: " .. tostring(data.event.element))
 end)
 ```
 
@@ -549,5 +580,141 @@ end)
 ```lua
 self:register_trigger("sc_database_mysql:close_connection", "on-success", function(data)
   self.sc_logger:notice("connection to the database has been closed")
+end)
+```
+
+### sc_broker:init_broker_cache_db_fallback / on-success
+
+**When triggered:** once, when the [sc_broker](sc_broker.md) module is created with the **enable_broker_cache_db_fallback** parameter set to 1 and the connection to the database has been **successfully** opened ([broker cache database fallback](sc_broker.md#broker-cache-database-fallback)).
+
+The [sc_database_mysql:open_connection / on-success](#sc_database_mysqlopen_connection--on-success) trigger is fired as well, just before this one.
+
+**Returned default value:** no default value declared for this trigger
+
+**Return value:** ignored, no return value is expected.
+
+**data table:**
+
+| index | type | description |
+| - | - | - |
+| db_name | string | the name of the database |
+| db_user | string | the user used to connect to the database |
+| db_address | string | the address of the database server |
+| db_port | number | the port of the database server |
+
+These are the values that are really used for the connection: when a sc_broker.db_fallback.* parameter is empty, the matching sc_database.mysql.* parameter is given instead. The password is never given to this trigger.
+
+**Example:**
+
+```lua
+self:register_trigger("sc_broker:init_broker_cache_db_fallback", "on-success", function(data)
+  self.sc_logger:notice("broker cache database fallback is ready, using " .. tostring(data.db_user) .. "@" .. tostring(data.db_address))
+end)
+```
+
+### sc_broker:init_broker_cache_db_fallback / on-fail
+
+**When triggered:** once, when the [sc_broker](sc_broker.md) module is created with the **enable_broker_cache_db_fallback** parameter set to 1 and the database fallback can't be prepared, either because the database parameters are invalid or because the connection to the database couldn't be opened.
+
+- when the parameters are invalid, the **enable_broker_cache_db_fallback** parameter is set back to 0: the fallback stays disabled until the configuration is fixed and broker is restarted
+- when the connection couldn't be opened, the fallback stays enabled and a new connection attempt is made each time the database is needed. The [sc_database_mysql:open_connection / on-fail](#sc_database_mysqlopen_connection--on-fail) trigger is fired as well, just before this one
+
+**Returned default value:** no default value declared for this trigger
+
+**Return value:** ignored, no return value is expected.
+
+**data table:**
+
+| index | type | description |
+| - | - | - |
+| db_name | string | the name of the database |
+| db_user | string | the user used to connect to the database |
+| db_address | string | the address of the database server |
+| db_port | number | the port of the database server |
+| reason | string | `invalid_configuration` when the database parameters are invalid, `connection_failed` when the connection couldn't be opened |
+
+The password is never given to this trigger.
+
+**Example:**
+
+```lua
+self:register_trigger("sc_broker:init_broker_cache_db_fallback", "on-fail", function(data)
+  if data.reason == "invalid_configuration" then
+    self.sc_logger:error("broker cache database fallback is disabled, check the sc_broker.db_fallback.* parameters")
+  end
+end)
+```
+
+### sc_broker get methods / on-cache-miss
+
+**When triggered:** every time one of the [sc_broker](sc_broker.md) get methods below can't find the information in the broker cache and the [broker cache database fallback](sc_broker.md#broker-cache-database-fallback) is **disabled**, right before the method returns false. The get_host_infos and get_service_infos methods don't have a database fallback: their trigger is fired each time the information isn't in the broker cache (they return the given IDs instead of false).
+
+**Returned default value:** no default value declared for this trigger
+
+**Return value:** ignored, no return value is expected.
+
+**categories and data table:**
+
+| category | data table |
+| - | - |
+| sc_broker:get_host_all_infos | `host_id` |
+| sc_broker:get_service_all_infos | `host_id`, `service_id` |
+| sc_broker:get_host_infos | `host_id` |
+| sc_broker:get_service_infos | `host_id`, `service_id` |
+| sc_broker:get_hostgroups | `host_id` |
+| sc_broker:get_servicegroups | `host_id`, `service_id` |
+| sc_broker:get_severity | `host_id`, `service_id` (nil when the severity of a host is asked) |
+| sc_broker:get_instance | `instance_id` |
+| sc_broker:get_ba_infos | `ba_id` |
+| sc_broker:get_bvs_infos | `ba_id` |
+
+The IDs are the ones given to the get method.
+
+**Example:**
+
+```lua
+self:register_trigger("sc_broker:get_host_all_infos", "on-cache-miss", function(data)
+  self.sc_logger:warning("host " .. tostring(data.host_id) .. " is missing from the broker cache")
+end)
+```
+
+### sc_broker get methods / on-db-fallback
+
+**When triggered:** every time one of the [sc_broker](sc_broker.md) get methods below can't find the information in the broker cache, the [broker cache database fallback](sc_broker.md#broker-cache-database-fallback) is **enabled** and the database has just been queried. It is fired right after the query, before its result is checked and converted to the format of the broker cache. It is fired whatever the outcome of the query: failed, no result or information found.
+
+**Returned default value:** no default value declared for this trigger
+
+**Return value:** ignored, no return value is expected.
+
+**categories and data table:**
+
+| category | IDs given in the data table |
+| - | - |
+| sc_broker:get_host_all_infos | `host_id` |
+| sc_broker:get_service_all_infos | `host_id`, `service_id` |
+| sc_broker:get_hostgroups | `host_id` |
+| sc_broker:get_servicegroups | `host_id`, `service_id` |
+| sc_broker:get_severity | `host_id`, `service_id` (nil when the severity of a host is asked) |
+| sc_broker:get_instance | `instance_id` |
+| sc_broker:get_ba_infos | `ba_id` |
+| sc_broker:get_bvs_infos | `ba_id` |
+
+Besides the IDs, the data table of every category contains:
+
+| index | type | description |
+| - | - | - |
+| sc_database | object | the instance of the [sc_database module](sc_database.md) used by the fallback. You can use it to run your own queries on the same connection, for example `data.sc_database:execute("SELECT ...")` |
+| query | string | the query that has been run |
+| result | table or boolean | false if the query failed. Otherwise a table of rows indexed by column names (an empty table if nothing was found). All the values are strings at this point. This is the table used by the get method, **not a copy**: if you edit it, the get method uses your edited version |
+
+**Example:**
+
+```lua
+self:register_trigger("sc_broker:get_host_all_infos", "on-db-fallback", function(data)
+  if data.result and data.result[1] then
+    self.sc_logger:notice("host " .. tostring(data.host_id) .. " was missing from the broker cache but has been found in the database")
+  elseif data.result then
+    self.sc_logger:warning("host " .. tostring(data.host_id) .. " is neither in the broker cache nor in the database")
+  end
 end)
 ```

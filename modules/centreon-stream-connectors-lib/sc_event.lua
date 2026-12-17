@@ -55,6 +55,10 @@ function sc_event.new(broker_event, params, common, logger, broker, storage, sc_
     self.validation_steps[info.category_id][info.element_id] = {}
   end
 
+  self.sc_trigger:run_trigger("sc_event:new", "on-event-received", {
+    event = self.event
+  })
+
   setmetatable(self, { __index = ScEvent })
   return self
 end

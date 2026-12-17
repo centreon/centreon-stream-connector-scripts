@@ -84,6 +84,14 @@ function sc_params.new(common, logger)
     -- enable or disable dedup
     enable_host_status_dedup = 1,
     enable_service_status_dedup = 1,
+
+    -- broker cache parameters
+    enable_broker_cache_db_fallback = 0,
+    ["sc_broker.db_fallback.db_address"] = "",
+    ["sc_broker.db_fallback.db_port"] = 3306,
+    ["sc_broker.db_fallback.db_name"] = "centreon_storage",
+    ["sc_broker.db_fallback.db_user"] = "centreon",
+    ["sc_broker.db_fallback.db_password"] = "",
     
     -- communication parameters
     max_buffer_size = 1,
@@ -667,61 +675,61 @@ function sc_params.new(common, logger)
     pb_kpi_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 20,
+      id = 21,
       name = "pb_kpi_event"
     },
     pb_dimension_bv_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 21,
+      id = 22,
       name = "pb_dimension_bv_event"
     },
     pb_dimension_ba_bv_relation_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 22,
+      id = 23,
       name = "pb_dimension_ba_bv_relation_event"
     },
     pb_dimension_timeperiod = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 23,
+      id = 24,
       name = "pb_dimension_timeperiod"
     },
     pb_dimension_ba_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 24,
+      id = 25,
       name = "pb_dimension_ba_event"
     },
     pb_dimension_kpi_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 25,
+      id = 26,
       name = "pb_dimension_kpi_event"
     },
     pb_kpi_status = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 26,
+      id = 27,
       name = "pb_kpi_status"
     },
     pb_ba_duration_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 27,
+      id = 28,
       name = "pb_ba_duration_event"
     },
     pb_dimension_ba_timeperiod_relation = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 28,
+      id = 29,
       name = "pb_dimension_ba_timeperiod_relation"
     },
     pb_dimension_truncate_table_signal = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 29,
+      id = 30,
       name = "pb_dimension_truncate_table_signal"
     }
   }
@@ -1048,7 +1056,13 @@ function ScParams:check_params()
   self.params.metric_replacement_character = self.common:ifnil_or_empty(self.params.metric_replacement_character, "_")
   self.params.output_size_limit = self.common:if_wrong_type(self.params.output_size_limit, "number", "")
   self.params.delta_host_status_change_allow = self.common:if_wrong_type(self.params.delta_host_status_change_allow, "number", 20)
-  
+  self.params.enable_broker_cache_db_fallback = self.common:if_wrong_type(self.params.enable_broker_cache_db_fallback, "number", 0)
+  self.params["sc_broker.db_fallback.db_address"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_address"], "string", "")
+  self.params["sc_broker.db_fallback.db_port"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_port"], "number", 3306)
+  self.params["sc_broker.db_fallback.db_name"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_name"], "string", "centreon_storage")
+  self.params["sc_broker.db_fallback.db_user"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_user"], "string", "centreon")
+  self.params["sc_broker.db_fallback.db_password"] = self.common:if_wrong_type(self.params["sc_broker.db_fallback.db_password"], "string", "")
+
   if self.params.accepted_hostgroups ~= '' and self.params.rejected_hostgroups ~= '' then
     self.logger:error("[sc_params:check_params]: Parameters accepted_hostgroups and rejected_hostgroups cannot be used together. None will be used.")
   end
@@ -1098,7 +1112,7 @@ end
 --- is_mandatory_config_set: check if the mandatory parameters required by a stream connector are set
 -- @param mandatory_params (table) the list of mandatory parameters
 -- @param params (table) the list of parameters from broker web configuration
--- @eturn true|false (boolean) 
+-- @return true|false (boolean) 
 function ScParams:is_mandatory_config_set(mandatory_params, params)
   for index, mandatory_param in ipairs(mandatory_params) do
     if not params[mandatory_param] or params[mandatory_param] == "" then

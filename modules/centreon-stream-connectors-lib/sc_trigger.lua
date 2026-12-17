@@ -121,6 +121,114 @@ function sc_trigger.new(params, sc_common, sc_logger)
         _internal = {}
       }
     },
+    ["sc_broker:init_broker_cache_db_fallback"] = {
+      ["on-success"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-fail"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_host_all_infos"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_service_all_infos"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_host_infos"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_service_infos"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_hostgroups"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_servicegroups"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_severity"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_instance"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_ba_infos"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_broker:get_bvs_infos"] = {
+      ["on-cache-miss"] = {
+        trigger_function = false,
+        _internal = {}
+      },
+      ["on-db-fallback"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
+    ["sc_event:new"] = {
+      ["on-event-received"] = {
+        trigger_function = false,
+        _internal = {}
+      }
+    },
     ["EventQueue:new"] = {
       ["on-init"] = {
         trigger_function = false,
