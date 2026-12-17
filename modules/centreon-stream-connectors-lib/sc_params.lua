@@ -675,61 +675,61 @@ function sc_params.new(common, logger)
     pb_kpi_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 20,
+      id = 21,
       name = "pb_kpi_event"
     },
     pb_dimension_bv_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 21,
+      id = 22,
       name = "pb_dimension_bv_event"
     },
     pb_dimension_ba_bv_relation_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 22,
+      id = 23,
       name = "pb_dimension_ba_bv_relation_event"
     },
     pb_dimension_timeperiod = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 23,
+      id = 24,
       name = "pb_dimension_timeperiod"
     },
     pb_dimension_ba_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 24,
+      id = 25,
       name = "pb_dimension_ba_event"
     },
     pb_dimension_kpi_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 25,
+      id = 26,
       name = "pb_dimension_kpi_event"
     },
     pb_kpi_status = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 26,
+      id = 27,
       name = "pb_kpi_status"
     },
     pb_ba_duration_event = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 27,
+      id = 28,
       name = "pb_ba_duration_event"
     },
     pb_dimension_ba_timeperiod_relation = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 28,
+      id = 29,
       name = "pb_dimension_ba_timeperiod_relation"
     },
     pb_dimension_truncate_table_signal = {
       category_id = categories.bam.id,
       category_name = categories.bam.name,
-      id = 29,
+      id = 30,
       name = "pb_dimension_truncate_table_signal"
     }
   }
