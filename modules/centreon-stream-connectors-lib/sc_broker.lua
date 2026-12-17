@@ -286,8 +286,8 @@ function ScBroker:get_host_all_infos(host_id)
 end
 
 --- get_service_all_infos: retrieve informations from a service
--- @param host_id (number)
--- @params service_id (number)
+-- @param host_id (number) the id of the host
+-- @param service_id (number) the id of the service
 -- @return false (boolean) if host id or service id aren't valid
 -- @return service (table) all the informations from the service
 function ScBroker:get_service_all_infos(host_id, service_id)
@@ -424,7 +424,7 @@ end
 
 --- get_host_infos: retrieve the the desired host informations
 -- @param host_id (number)
--- @params info (string|table) the name of the wanted host parameter or a table of all wanted host parameters
+-- @param info (string|table) the name of the wanted host parameter or a table of all wanted host parameters
 -- @return false (boolean) if host_id is nil or empty 
 -- @return host (any) a table of all wanted host params if input param is a table. The single parameter if input param is a string 
 function ScBroker:get_host_infos(host_id, info)
@@ -476,7 +476,7 @@ end
 --- get_service_infos: retrieve the the desired service informations
 -- @param host_id (number)
 -- @param service_id (number)
--- @params info (string|table) the name of the wanted host parameter or a table of all wanted service parameters
+-- @param info (string|table) the name of the wanted service parameter or a table of all wanted service parameters
 -- @return false (boolean) if host_id and/or service_id are nil or empty 
 -- @return service (any) a table of all wanted service params if input param is a table. A single parameter if input param is a string 
 function ScBroker:get_service_infos(host_id, service_id, info)

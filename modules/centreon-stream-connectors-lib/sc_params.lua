@@ -1112,7 +1112,7 @@ end
 --- is_mandatory_config_set: check if the mandatory parameters required by a stream connector are set
 -- @param mandatory_params (table) the list of mandatory parameters
 -- @param params (table) the list of parameters from broker web configuration
--- @eturn true|false (boolean) 
+-- @return true|false (boolean) 
 function ScParams:is_mandatory_config_set(mandatory_params, params)
   for index, mandatory_param in ipairs(mandatory_params) do
     if not params[mandatory_param] or params[mandatory_param] == "" then
